@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Signaling Quest</title>
+  <style>
+    /* リセットと基本設定 */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      height: 100dvh;
+      background-color: #e0e0e0;
+      font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+      overflow: hidden;
+      /* 上下に少し余白をつけるためのpadding */
+      padding: 2vh 0; 
+    }
+
+    /* スマホモックアップ風コンテナ */
+    #app-container {
+      width: 100%;
+      height: 100%;
+      max-width: 400px;
+      background-color: #f6f9f1;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (min-width: 401px) {
+      #app-container {
+        height: 90vh;
+        max-height: 800px;
+        aspect-ratio: 9.5 / 19;
+        border-radius: 30px;
+      }
+    }
+
+    /* 画面切り替え用 */
+    .screen {
+      position: absolute;
+      top: 0; 
+      left: 0; 
+      width: 100%; 
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+      padding: 15px 12px; /* 左右の余白を少し詰めて広く使う */
+    }
+
+    .screen.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* 共通UI部品 */
+    .bottom-btn {
+      position: absolute;
+      /* 中心が下から10%の位置になるよう調整 */
+      bottom: 10%;
+      left: 50%;
+      transform: translate(-50%, 50%);
+      width: 85%;
+      padding: 14px;
+      font-size: 16px;
+      font-weight: bold;
+      color: #fff;
+      background: linear-gradient(135deg, #86b85c, #699943);
+      border: none;
+      border-radius: 30px;
+      box-shadow: 0 5px 15px rgba(134, 184, 92, 0.4);
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: center;
+      z-index: 100;
+    }
+
+    .bottom-btn:active {
+      transform: translate(-50%, calc(50% + 2px));
+      box-shadow: 0 2px 5px rgba(134, 184, 92, 0.4);
+    }
+
+    .bottom-btn:disabled {
+      background: #ccc;
+      box-shadow: none;
+      cursor: not-allowed;
+      transform: translate(-50%, 50%);
+    }
+
+    /* スタート画面 */
+    #start-screen {
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      background: #f6f9f1 url('data:image/svg+xml;utf8,<svg width="100" height="100" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="50" r="40" fill="%23e8f0e0" opacity="0.5"/></svg>') repeat;
+    }
+
+    .badge {
+      background: #ff9800;
+      color: #fff;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: bold;
+      margin-bottom: 15px;
+      letter-spacing: 1px;
+    }
+
+    .title {
+      font-size: 30px;
+      font-weight: 900;
+      color: #333;
+      margin-bottom: 10px;
+      line-height: 1.2;
+    }
+
+    .title span { color: #86b85c; }
+    
+    .emoji-art { 
+      font-size: 55px;
+      margin: 15px 0;
+      animation: bounce 2s infinite; 
+    }
+
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-15px); }
+    }
+
+    /* トップバー */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      padding-top: 2%;
+    }
+
+    .progress-text {
+      font-size: 13px;
+      font-weight: bold;
+      color: #777;
+      background: #fff;
+      padding: 4px 12px;
+      border-radius: 15px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+    }
+
+    .home-btn { 
+      background: none;
+      border: none; 
+      font-size: 20px;
+      cursor: pointer; 
+    }
+
+    /* 問題画面 */
+    .q-container {
+      background: #fff;
+      border-radius: 15px;
+      padding: 15px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+      position: relative;
+      margin-bottom: 15px;
+      border-left: 4px solid #ff9800; /* 引用風デザイン */
+    }
+
+    .instruction-text {
+      font-size: 12px;
+      font-weight: bold;
+      color: #ff9800;
+      margin-bottom: 10px;
+      line-height: 1.3;
+      padding-right: 35px; /* スピーカーボタンの余白 */
+    }
+
+    .speak-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: #e3f2fd;
+      border: none;
+      border-radius: 50%;
+      width: 32px;
+      height: 32px;
+      font-size: 16px;
+      cursor: pointer;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .speak-btn:active { transform: scale(0.95); }
+
+    .q-text {
+      font-size: 16px;
+      font-weight: bold;
+      line-height: 1.5;
+      color: #333;
+      text-align: left;
+    }
+
+    .blank {
+      display: inline-block;
+      min-width: 50px;
+      border-bottom: 2px solid #86b85c;
+      color: #86b85c;
+      text-align: center;
+      font-weight: 900;
+      padding: 0 4px;
+    }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* 波紋エフェクト用 */
+    .opt-btn {
+      position: relative;
+      overflow: hidden;
+      background: #fff;
+      border: 2px solid #e0e0e0;
+      border-radius: 12px;
+      padding: 12px 5px;
+      font-size: 14px;
+      font-weight: bold;
+      color: #444;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: border-color 0.2s, transform 0.2s, background-color 0.2s;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+    }
+
+    .opt-btn .label { 
+      font-size: 10px;
+      color: #aaa; 
+      margin-bottom: 2px;
+    }
+
+    .opt-btn.selected {
+      border-color: #86b85c;
+      background: #f1f8eb;
+      color: #2e5a11;
+      transform: scale(1.02);
+      box-shadow: 0 4px 8px rgba(134, 184, 92, 0.2);
+    }
+
+    .ripple {
+      position: absolute;
+      border-radius: 50%;
+      background: rgba(134, 184, 92, 0.3);
+      transform: scale(0);
+      animation: ripple-anim 0.5s linear;
+      pointer-events: none;
+    }
+
+    @keyframes ripple-anim {
+      to { transform: scale(4); opacity: 0; }
+    }
+
+    /* フィードバック画面（高密度・ノースクロール対応） */
+    #feedback-screen { padding-top: 4%; }
+    .fb-header { text-align: center; margin-bottom: 6px; }
+    .judge-text { font-size: 22px; font-weight: 900; margin-bottom: 2px; }
+    .judge-text.correct { color: #e91e63; }
+    .judge-text.incorrect { color: #3f51b5; }
+
+    .fb-ans-box {
+      display: inline-flex;
+      align-items: center;
+      font-size: 11px;
+      background: #fff;
+      padding: 3px 10px;
+      border-radius: 12px;
+      border: 1px solid #ddd;
+      color: #555;
+      font-weight: bold;
+    }
+    
+    .fb-ans-box strong { color: #e91e63; font-size: 13px; margin-left: 4px; }
+    .fb-ans-box span { margin: 0 4px; }
+
+    .fb-translation {
+      font-size: 11px;
+      color: #444;
+      background: #fff;
+      padding: 5px 8px;
+      border-radius: 8px;
+      margin: 0 2px 6px;
+      text-align: left;
+      line-height: 1.3;
+      border-left: 3px solid #ff9800;
+      font-weight: bold;
+    }
+
+    /* ビジュアル解説エリア */
+    .fb-visual {
+      position: relative;
+      margin: 18px 2px 6px;
+      padding: 12px 2px 8px;
+      background: #fff;
+      border-radius: 12px;
+      border: 2px dashed #86b85c;
+    }
+
+    .fukidashi {
+      position: absolute;
+      top: -24px;
+      font-size: 9px;
+      font-weight: bold;
+      padding: 4px 6px;
+      border-radius: 8px;
+      color: #fff;
+      text-align: center;
+      line-height: 1.2;
+      z-index: 10;
+      animation: float 2s ease-in-out infinite;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+      /* 絶対に衝突・はみ出ししない設定 */
+      width: 46%;
+      max-width: 160px;
+    }
+
+    .fukidashi::after {
+      content: '';
+      position: absolute;
+      bottom: -4px;
+      border-width: 5px 5px 0;
+      border-style: solid;
+    }
+
+    .fukidashi.red {
+      background: #ff5722;
+      left: 2%;
+      animation-delay: 0s;
+    }
+    
+    .fukidashi.red::after {
+      left: 50%;
+      transform: translateX(-50%);
+      border-color: #ff5722 transparent transparent transparent;
+    }
+
+    .fukidashi.green {
+      background: #4caf50;
+      right: 2%;
+      animation-delay: 1s;
+    }
+    
+    .fukidashi.green::after {
+      left: 50%;
+      transform: translateX(-50%);
+      border-color: #4caf50 transparent transparent transparent;
+    }
+
+    @keyframes float {
+      0% { transform: translateY(0); }
+      50% { transform: translateY(-3px); }
+      100% { transform: translateY(0); }
+    }
+
+    .visual-box {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: bold;
+      text-align: center;
+      color: #333;
+    }
+
+    .visual-box > div {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      word-break: break-word;
+      line-height: 1.2;
+    }
+
+    .vis-process {
+      color: #e91e63;
+      font-size: 13px;
+      background: #fce4ec;
+      padding: 3px 5px;
+      border-radius: 6px;
+      margin: 0 2px;
+      flex: 0.6 !important;
+      justify-content: center !important;
+      white-space: nowrap;
+    }
+
+    /* キーワードのハイライトと日本語ラベル */
+    .hl-container {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      margin-top: 2px;
+    }
+    
+    .hl {
+      background: #fff9c4;
+      padding: 1px 3px;
+      border-radius: 3px;
+      color: #d32f2f;
+    }
+    
+    .hl-label {
+      font-size: 9px;
+      color: #555;
+      margin-top: 1px;
+    }
+
+    /* 各選択肢のポイント（極限まで短く） */
+    .fb-opts-point {
+      margin: 0 2px;
+      background: #fff;
+      border-radius: 8px;
+      padding: 6px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+      font-size: 10px;
+      line-height: 1.2;
+      color: #444;
+      max-height: 22vh;
+      overflow-y: auto;
+    }
+
+    .fb-opts-point ul { list-style: none; }
+    
+    .fb-opts-point li {
+      margin-bottom: 3px;
+      padding-bottom: 2px;
+      border-bottom: 1px dotted #eee;
+      display: flex;
+      align-items: flex-start;
+    }
+    
+    .fb-opts-point li:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+    
+    .opt-mark {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      background: #e0e0e0;
+      color: #333;
+      text-align: center;
+      border-radius: 3px;
+      font-size: 9px;
+      line-height: 14px;
+      margin-right: 4px;
+      font-weight: bold;
+      flex-shrink: 0;
+    }
+    
+    .opt-mark.correct { background: #86b85c; color: white; }
+    .opt-desc { flex-grow: 1; }
+
+    /* 結果画面 */
+    #result-screen { justify-content: center; align-items: center; text-align: center; }
+    .score-text { font-size: 48px; font-weight: 900; color: #86b85c; margin: 10px 0; }
+    .msg-text { font-size: 16px; font-weight: bold; color: #555; margin-bottom: 30px; }
+  </style>
+</head>
+<body>
+  <div id="app-container">
+    
+    <!-- スタート画面 -->
+    <div id="start-screen" class="screen active">
+      <div class="badge">STAGE 1</div>
+      <div class="title">Signaling<br><span>Quest</span></div>
+      <div class="emoji-art">🎧🎯</div>
+      <p style="font-size: 13px; color: #666; font-weight: bold; margin-bottom: 40px; line-height: 1.5;">
+        音声を聴いて、文脈を繋ぐ<br>ディスコースマーカーを見抜こう！
+      </p>
+      <button class="bottom-btn" onclick="startGame()">GAME START!</button>
+    </div>
+    
+    <!-- 問題画面 -->
+    <div id="question-screen" class="screen">
+      <div class="top-bar">
+        <span class="progress-text" id="progress-indicator">Question 1 / 10</span>
+        <button class="home-btn" onclick="location.reload()">🏠</button>
+      </div>
+      
+      <div class="q-container">
+        <button class="speak-btn" onclick="speakQuestion()">🔊</button>
+        <div class="instruction-text" id="instruction-text"></div>
+        <p class="q-text" id="question-text"></p>
+      </div>
+      
+      <div class="options-grid" id="options-area">
+        <!-- JSで動的生成 -->
+      </div>
+      
+      <button id="answer-btn" class="bottom-btn" disabled onclick="checkAnswer()">解答する</button>
+    </div>
+    
+    <!-- フィードバック画面 -->
+    <div id="feedback-screen" class="screen">
+      <div class="fb-header">
+        <div id="fb-judge" class="judge-text"></div>
+        <div class="fb-ans-box">
+          <span>あなたの選択:<span id="fb-user-ans"></span></span> | 
+          <span>答え: <strong id="fb-correct-ans"></strong></span>
+        </div>
+      </div>
+      
+      <div class="fb-translation" id="fb-translation"></div>
+      
+      <div class="fb-visual">
+        <div class="fukidashi red" id="fuki-red">
+          <div style="font-size:8px; opacity:0.9;">ここがポイント！</div>
+          <div id="fuki-red-desc"></div>
+        </div>
+        <div class="fukidashi green" id="fuki-green">
+          <div style="font-size:8px; opacity:0.9;">ここにも注目！</div>
+          <div id="fuki-green-desc"></div>
+        </div>
+        
+        <div class="visual-box">
+          <div id="vis-before"></div>
+          <div class="vis-process" id="vis-process"></div>
+          <div id="vis-after"></div>
+        </div>
+      </div>
+      
+      <div class="fb-opts-point">
+        <ul id="fb-opts-list"></ul>
+      </div>
+      
+      <button id="next-btn" class="bottom-btn" onclick="nextQuestion()">次の問題へ</button>
+    </div>
+    
+    <!-- 結果画面 -->
+    <div id="result-screen" class="screen">
+      <div class="emoji-art">🏆</div>
+      <div class="title">CLEAR!</div>
+      <div class="score-text" id="score-display">10 / 10</div>
+      <div class="msg-text" id="score-msg">Perfect! You are a master!</div>
+      <button class="bottom-btn" onclick="location.reload()">もう一度プレイ</button>
+    </div>
+    
+  </div>
+  
+<script>
+// --- 相良先生レベルのポイント抽出・解説入り問題データ ---
+const questionsData = [
+  {
+    instruction: "これから聴こえる英文において、「逆接」にあたる言葉が聴こえたらボタンを押してください。",
+    q: "My sister wants to buy a new bicycle, [     ] she does not have enough money to buy it now.",
+    fullSentence: "My sister wants to buy a new bicycle, but she does not have enough money to buy it now.",
+    ja: "妹は新しい自転車を買いたがっているが、今はそれを買う十分なお金がない。",
+    options: ["so", "but", "because", "or"],
+    ans: "but",
+    point1Desc: "前後の予想を裏切る「逆接」！",
+    point2Desc: "「, but」の形で文と文を繋ぐ！",
+    before: "wants to buy...<div class='hl-container'><span class='hl'>買いたい</span></div>",
+    process: "⚠️ but",
+    after: "does not have...<div class='hl-container'><span class='hl'>お金がない</span></div>",
+    optsInfo: {
+      "so": "「だから(因果)」。意味が通らない。",
+      "but": "正解！対比・逆接を表す。",
+      "because": "「なぜなら(理由)」。",
+      "or": "「または(選択)」。"
+    }
+  },
+  {
+    instruction: "これから聴こえる英文において、「例示」にあたる言葉が聴こえたらボタンを押してください。",
+    q: "I like many kinds of outdoor sports; [     ], I often play baseball and tennis with my classmates on weekends.",
+    fullSentence: "I like many kinds of outdoor sports; for example, I often play baseball and tennis with my classmates on weekends.",
+    ja: "私は多くの種類のアウトドアスポーツが好きです。例えば、週末によくクラスメイトと野球やテニスをします。",
+    options: ["in addition", "however", "for example", "therefore"],
+    ans: "for example",
+    point1Desc: "抽象(スポーツ)から具体(野球・テニス)へ！",
+    point2Desc: "セミコロン(;)の後によく使われる！",
+    before: "outdoor sports<div class='hl-container'><span class='hl'>抽象</span></div>",
+    process: "🔍 for example",
+    after: "baseball and tennis<div class='hl-container'><span class='hl'>具体</span></div>",
+    optsInfo: {
+      "in addition": "「さらに(追加)」。",
+      "however": "「しかしながら(逆接)」。",
+      "for example": "正解！具体例を挙げる。",
+      "therefore": "「それゆえに(結果)」。"
+    }
+  },
+  {
+    instruction: "これから聴こえる英文において、「因果」にあたる言葉が聴こえたらボタンを押してください。",
+    q: "It was raining very hard this morning, [     ] I decided to go to the station by bus instead of walking.",
+    fullSentence: "It was raining very hard this morning, so I decided to go to the station by bus instead of walking.",
+    ja: "今朝はとても激しい雨が降っていたので、歩く代わりにバスで駅に行くことにした。",
+    options: ["but", "so", "because", "then"],
+    ans: "so",
+    point1Desc: "原因から結果への自然な流れ！",
+    point2Desc: "「, so」で「だから」と繋ぐ！",
+    before: "raining very hard<div class='hl-container'><span class='hl'>原因</span></div>",
+    process: "➡️ so",
+    after: "decided to go by bus<div class='hl-container'><span class='hl'>結果</span></div>",
+    optsInfo: {
+      "but": "「しかし(逆接)」。",
+      "so": "正解！結果を導く。",
+      "because": "因果関係が逆になる。",
+      "then": "「それから(順序)」。"
+    }
+  },
+  {
+    instruction: "これから聴こえる英文において、「原因」にあたる言葉が聴こえたらボタンを押してください。",
+    q: "I stayed home all day yesterday [     ] I had a lot of homework assignments and I was very tired.",
+    fullSentence: "I stayed home all day yesterday because I had a lot of homework assignments and I was very tired.",
+    ja: "宿題がたくさんあり、とても疲れていたので、昨日は一日中家にいた。",
+    options: ["so", "because", "although", "when"],
+    ans: "because",
+    point1Desc: "結論(家にいた)の後に理由を説明！",
+    point2Desc: "結果 ＋ because ＋ 理由！",
+    before: "stayed home<div class='hl-container'><span class='hl'>結果</span></div>",
+    process: "⬅️ because",
+    after: "had a lot of homework...<div class='hl-container'><span class='hl'>理由</span></div>",
+    optsInfo: {
+      "so": "因果関係が逆になる。",
+      "because": "正解！理由・原因を導く。",
+      "although": "「～だけれども(譲歩)」。",
+      "when": "「～の時」。意味が通らない。"
+    }
+  },
+  {
+    instruction: "これから聴こえる英文において、「追加」にあたる言葉が聴こえたらボタンを押してください。",
+    q: "Studying English is very important for students. [     ], it is very useful when we travel to many different foreign countries.",
+    fullSentence: "Studying English is very important for students. Also, it is very useful when we travel to many different foreign countries.",
+    ja: "英語を勉強することは学生にとって非常に重要です。また、多くの異なる外国に旅行する際にも非常に役立ちます。",
+    options: ["However", "Also", "Then", "For example"],
+    ans: "Also",
+    point1Desc: "良い点(重要)に良い点(役立つ)を追加！",
+    point2Desc: "文頭の Also, で前の文にプラス！",
+    before: "very important<div class='hl-container'><span class='hl'>重要</span></div>",
+    process: "➕ Also",
+    after: "very useful<div class='hl-container'><span class='hl'>役立つ</span></div>",
+    optsInfo: {
+      "However": "「しかしながら(逆接)」。",
+      "Also": "正解！情報を追加する。",
+      "Then": "「それから(順序)」。",
+      "For example": "具体例ではない。"
+    }
+  },
+  {
+    instruction: "これから聴こえる英文において、「順序」にあたる言葉が聴こえたらボタンを押してください。",
+    q: "I went to the department store to buy a gift. [     ], I had a nice lunch with my mother there.",
+    fullSentence: "I went to the department store to buy a gift. Then, I had a nice lunch with my mother there.",
+    ja: "贈り物をもらうためにデパートに行きました。それから、そこで母と素敵な昼食をとりました。",
+    options: ["Then", "Because", "But", "If"],
+    ans: "Then",
+    point1Desc: "出来事の発生順に並べる！",
+    point2Desc: "文頭の Then, で「それから」！",
+    before: "went to the store<div class='hl-container'><span class='hl'>行動1</span></div>",
+    process: "⏳ Then",
+    after: "had a nice lunch<div class='hl-container'><span class='hl'>行動2</span></div>",
+    optsInfo: {
+      "Then": "正解！時間の順序を示す。",
+      "Because": "「なぜなら(理由)」。",
+      "But": "「しかし(逆接)」。",
+      "If": "「もし～(条件)」。"
+    }
+  },
+  {
+    instruction: "これから聴こえる英文において、「条件」にあたる言葉が聴こえたらボタンを押してください。",
+    q: "My family will go to the beach to enjoy swimming [     ] it is sunny next Saturday.",
+    fullSentence: "My family will go to the beach to enjoy swimming if it is sunny next Saturday.",
+    ja: "もし次の土曜日が晴れなら、私の家族は海水浴を楽しむためにビーチに行くつもりです。",
+    options: ["if", "before", "though", "unless"],
+    ans: "if",
+    point1Desc: "「もし～ならば」という条件設定！",
+    point2Desc: "時・条件の副詞節内は現在形(is)！",
+    before: "will go to the beach<div class='hl-container'><span class='hl'>予定</span></div>",
+    process: "❓ if",
+    after: "it is sunny<div class='hl-container'><span class='hl'>条件</span></div>",
+    optsInfo: {
+      "if": "正解！条件を表す。",
+      "before": "「～の前に」。文脈に合わない。",
+      "though": "「～だけれども(譲歩)」。",
+      "unless": "「～でない限り」。意味が逆。"
+    }
+  },
+  {
+    instruction: "これから聴こえる英文において、「時」にあたる言葉が聴こえたらボタンを押してください。",
+    q: "I used to go to the library to read many comic books [     ] I was a junior high school student.",
+    fullSentence: "I used to go to the library to read many comic books when I was a junior high school student.",
+    ja: "中学生だった頃、図書館によく漫画を読みに行っていたものだ。",
+    options: ["because", "if", "when", "after"],
+    ans: "when",
+    point1Desc: "過去の特定の時期「～したとき」！",
+    point2Desc: "used to(よく～した)と相性◎！",
+    before: "used to go to the library<div class='hl-container'><span class='hl'>過去の習慣</span></div>",
+    process: "⏰ when",
+    after: "was a junior high...<div class='hl-container'><span class='hl'>特定の時期</span></div>",
+    optsInfo: {
+      "because": "理由ではない。",
+      "if": "条件設定ではない。",
+      "when": "正解！特定の時を表す。",
+      "after": "「～の後に」。不自然。"
+    }
+  },
+  {
+    instruction: "これから聴こえる英文において、「時」にあたる言葉が聴こえたらボタンを押してください。",
+    q: "Please remember to lock the door [     ] you go out of the house to go to the supermarket with your younger brother.",
+    fullSentence: "Please remember to lock the door before you go out of the house to go to the supermarket with your younger brother.",
+    ja: "弟と一緒にスーパーに行くために家を出る前に、忘れずにドアの鍵をかけてください。",
+    options: ["after", "before", "while", "until"],
+    ans: "before",
+    point1Desc: "行動の順番「～する前に」！",
+    point2Desc: "鍵をかけるのが先、家を出るのが後！",
+    before: "lock the door<div class='hl-container'><span class='hl'>先にする事</span></div>",
+    process: "⏪ before",
+    after: "go out of the house<div class='hl-container'><span class='hl'>後にする事</span></div>",
+    optsInfo: {
+      "after": "「家を出た後に」となり危険！",
+      "before": "正解！前後の順序を正しく繋ぐ。",
+      "while": "「～する間に」。",
+      "until": "「～するまでずっと」。"
+    }
+  },
+  {
+    instruction: "これから聴こえる英文において、「時」にあたる言葉が聴こえたらボタンを押してください。",
+    q: "My sister started working for a famous company in Tokyo [     ] she graduated from university.",
+    fullSentence: "My sister started working for a famous company in Tokyo after she graduated from university.",
+    ja: "姉は大学を卒業した後、東京の有名な会社で働き始めました。",
+    options: ["before", "after", "while", "since"],
+    ans: "after",
+    point1Desc: "行動の順番「～した後に」！",
+    point2Desc: "卒業したのが先、働き始めたのが後！",
+    before: "started working<div class='hl-container'><span class='hl'>後にした事</span></div>",
+    process: "⏩ after",
+    after: "graduated...<div class='hl-container'><span class='hl'>先にした事</span></div>",
+    optsInfo: {
+      "before": "卒業前に働き始めるのは不自然。",
+      "after": "正解！事象の発生順を明確にする。",
+      "while": "「～する間に」。",
+      "since": "「～以来ずっと(完了形が必要)」。"
+    }
+  }
+];
+
+// --- アプリのステート ---
+let currentIndex = 0;
+let score = 0;
+let selectedValue = null;
+const labels = ["A", "B", "C", "D"];
+
+// --- 音声生成 (Web Audio API & Speech Synthesis API) ---
+const AudioContext = window.AudioContext || window.webkitAudioContext;
+let audioCtx;
+
+function initAudio() {
+  if (!audioCtx) audioCtx = new AudioContext();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+// 正解音 (ピンポン)
+function playCorrectSound() {
+  initAudio();
+  const osc1 = audioCtx.createOscillator();
+  const osc2 = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  
+  osc1.type = 'sine'; osc2.type = 'sine';
+  osc1.frequency.setValueAtTime(880, audioCtx.currentTime); // A5
+  osc2.frequency.setValueAtTime(1108.73, audioCtx.currentTime + 0.1); // C#6
+  
+  gain.gain.setValueAtTime(0.5, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+  
+  osc1.connect(gain); osc2.connect(gain); gain.connect(audioCtx.destination);
+  
+  osc1.start(); osc1.stop(audioCtx.currentTime + 0.1);
+  osc2.start(audioCtx.currentTime + 0.1); osc2.stop(audioCtx.currentTime + 0.6);
+}
+
+// 不正解音 (ブー)
+function playIncorrectSound() {
+  initAudio();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+  
+  gain.gain.setValueAtTime(0.5, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+  
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  
+  osc.start(); osc.stop(audioCtx.currentTime + 0.4);
+}
+
+// 読み上げ (日本語指示文 → 英語本文)
+function speakQuestion() {
+  if (!('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  
+  const qData = questionsData[currentIndex];
+  
+  // 日本語の指示文
+  const utJa = new SpeechSynthesisUtterance(qData.instruction);
+  utJa.lang = 'ja-JP';
+  utJa.rate = 1.0;
+  
+  // 英語の完全な文章
+  const utEn = new SpeechSynthesisUtterance(qData.fullSentence);
+  utEn.lang = 'en-US';
+  utEn.rate = 0.9;
+  
+  window.speechSynthesis.speak(utJa);
+  window.speechSynthesis.speak(utEn);
+}
+
+// 波紋エフェクト
+function createRipple(event, btn) {
+  const circle = document.createElement('span');
+  const diameter = Math.max(btn.clientWidth, btn.clientHeight);
+  const radius = diameter / 2;
+  
+  const rect = btn.getBoundingClientRect();
+  
+  circle.style.width = circle.style.height = `${diameter}px`;
+  circle.style.left = `${event.clientX - rect.left - radius}px`;
+  circle.style.top = `${event.clientY - rect.top - radius}px`;
+  circle.classList.add('ripple');
+  
+  const existingRipple = btn.querySelector('.ripple');
+  if (existingRipple) existingRipple.remove();
+  
+  btn.appendChild(circle);
+}
+
+// --- 画面遷移関数 ---
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function startGame() {
+  initAudio(); // iOS等でのアンロック
+  currentIndex = 0;
+  score = 0;
+  loadQuestion();
+  showScreen('question-screen');
+}
+
+function loadQuestion() {
+  selectedValue = null;
+  const qData = questionsData[currentIndex];
+  
+  document.getElementById('progress-indicator').innerText = `Question ${currentIndex + 1} / ${questionsData.length}`;
+  document.getElementById('answer-btn').disabled = true;
+  
+  // 問題文の表示
+  document.getElementById('instruction-text').innerText = qData.instruction;
+  const qHtml = qData.q.replace(/\[\s*\]/, `<span class="blank" id="blank-space">      </span>`);
+  document.getElementById('question-text').innerHTML = qHtml;
+  
+  // 選択肢の生成
+  const optsArea = document.getElementById('options-area');
+  optsArea.innerHTML = '';
+  
+  qData.options.forEach((opt, i) => {
+    const btn = document.createElement('div');
+    btn.className = 'opt-btn';
+    btn.innerHTML = `<span class="label">Option ${labels[i]}</span><span>${opt}</span>`;
+    
+    // タップ・クリックイベント
+    btn.addEventListener('mousedown', (e) => {
+      createRipple(e, btn);
+      selectOption(btn, opt);
+    });
+    
+    btn.addEventListener('touchstart', (e) => {
+      // touchstartの場合は最初のタッチポイントを使用
+      if(e.touches.length > 0) {
+        createRipple(e.touches[0], btn);
+      }
+      selectOption(btn, opt);
+    }, { passive: true });
+    
+    optsArea.appendChild(btn);
+  });
+}
+
+function selectOption(btnElement, value) {
+  document.querySelectorAll('.opt-btn').forEach(btn => btn.classList.remove('selected'));
+  btnElement.classList.add('selected');
+  selectedValue = value;
+  
+  const blank = document.getElementById('blank-space');
+  blank.innerText = value;
+  blank.style.color = '#e91e63'; 
+  
+  document.getElementById('answer-btn').disabled = false;
+}
+
+function checkAnswer() {
+  if (!selectedValue) return;
+  
+  window.speechSynthesis.cancel(); // 解答時に読み上げをストップ
+  
+  const qData = questionsData[currentIndex];
+  const isCorrect = (selectedValue === qData.ans);
+  
+  if (isCorrect) {
+    score++;
+    playCorrectSound();
+    setupFeedback(true, qData);
+  } else {
+    playIncorrectSound();
+    setupFeedback(false, qData);
+  }
+  
+  showScreen('feedback-screen');
+}
+
+function setupFeedback(isCorrect, qData) {
+  const judgeEl = document.getElementById('fb-judge');
+  if (isCorrect) {
+    judgeEl.innerText = "⭕ 正解！";
+    judgeEl.className = "judge-text correct";
+  } else {
+    judgeEl.innerText = "❌ ざんねん...";
+    judgeEl.className = "judge-text incorrect";
+  }
+  
+  document.getElementById('fb-user-ans').innerText = selectedValue;
+  document.getElementById('fb-correct-ans').innerText = qData.ans;
+  document.getElementById('fb-translation').innerText = qData.ja;
+  
+  document.getElementById('fuki-red-desc').innerText = qData.point1Desc;
+  document.getElementById('fuki-green-desc').innerText = qData.point2Desc;
+  
+  document.getElementById('vis-before').innerHTML = qData.before;
+  document.getElementById('vis-process').innerHTML = qData.process;
+  document.getElementById('vis-after').innerHTML = qData.after;
+  
+  const ul = document.getElementById('fb-opts-list');
+  ul.innerHTML = '';
+  
+  qData.options.forEach((opt, i) => {
+    const li = document.createElement('li');
+    const isAns = (opt === qData.ans);
+    const markClass = isAns ? "opt-mark correct" : "opt-mark";
+    
+    li.innerHTML = `<span class="${markClass}">${labels[i]}</span><span class="opt-desc"><strong>${opt}</strong> : ${qData.optsInfo[opt]}</span>`;
+    ul.appendChild(li);
+  });
+  
+  const nextBtn = document.getElementById('next-btn');
+  if (currentIndex === questionsData.length - 1) {
+    nextBtn.innerText = "最終結果へ";
+  } else {
+    nextBtn.innerText = "次の問題へ";
+  }
+}
+
+function nextQuestion() {
+  currentIndex++;
+  if (currentIndex < questionsData.length) {
+    loadQuestion();
+    showScreen('question-screen');
+  } else {
+    showResult();
+  }
+}
+
+function showResult() {
+  document.getElementById('score-display').innerText = `${score} / ${questionsData.length}`;
+  const msgEl = document.getElementById('score-msg');
+  
+  if (score === questionsData.length) {
+    msgEl.innerText = "Perfect! Signpost Master!";
+  } else if (score >= questionsData.length * 0.7) {
+    msgEl.innerText = "Great job! Almost perfect!";
+  } else {
+    msgEl.innerText = "Keep trying! You can do it!";
+  }
+  
+  showScreen('result-screen');
+}
+</script>
+</body>
+</html>
